@@ -505,3 +505,17 @@ export function interpretMetric(
     const text = buildNarrative(type, state);
     return { state, text, severity: state.band };
 }
+
+// ---------------------------------------------------------------------------
+// Telemetry snapshot selectors
+// ---------------------------------------------------------------------------
+
+import type { SystemMetric, SystemSnapshot, TelemetryCapability } from "../types/metrics";
+
+export function getPrimaryTelemetryCards(snapshot: SystemSnapshot): SystemMetric[] {
+    return snapshot.metrics.slice(0, 3);
+}
+
+export function getUnavailableCapabilities(snapshot: SystemSnapshot): TelemetryCapability[] {
+    return snapshot.capabilities.filter((capability) => !capability.available);
+}

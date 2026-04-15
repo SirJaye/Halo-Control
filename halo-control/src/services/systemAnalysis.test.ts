@@ -611,3 +611,59 @@ describe("uniqueness audit", () => {
         expect(total).toBe(104);
     });
 });
+
+// ---------------------------------------------------------------------------
+// Telemetry snapshot selectors
+// ---------------------------------------------------------------------------
+
+import type { SystemSnapshot } from "../types/metrics";
+import { getPrimaryTelemetryCards, getUnavailableCapabilities } from "./systemAnalysis";
+
+const selectorSnapshot: SystemSnapshot = {
+    collectedAt: new Date().toISOString(),
+    mode: "browser",
+    metrics: [
+        { id: "a", label: "A", value: "1", status: "stable", source: "browser", updatedAt: new Date().toISOString() },
+        { id: "b", label: "B", value: "2", status: "stable", source: "browser", updatedAt: new Date().toISOString() },
+        { id: "c", label: "C", value: "3", status: "stable", source: "browser", updatedAt: new Date().toISOString() },
+        { id: "d", label: "D", value: "4", status: "stable", source: "browser", updatedAt: new Date().toISOString() },
+    ],
+    capabilities: [
+        { id: "cpu", label: "CPU", available: true, source: "browser" },
+        { id: "gpu", label: "GPU", available: false, source: "browser", reason: "Sandboxed browser environment" },
+        { id: "disk", label: "Disk", available: false, source: "browser", reason: "Sandboxed browser environment" },
+    ],
+    confidence: { level: "low", score: 48, summary: "Limited telemetry (sandboxed environment)" },
+    host: { environment: "browser", label: "Local Browser" },
+};
+
+describe("getPrimaryTelemetryCards", () => {
+    it("returns first 3 metrics", () => {
+        const cards = getPrimaryTelemetryCards(selectorSnapshot);
+        expect(cards).toHaveLength(3);
+        expect(cards[0].id).toBe("a");
+        expect(cards[2].id).toBe("c");
+    });
+
+    it("returns all metrics when fewer than 3 exist", () => {
+        const small: SystemSnapshot = { ...selectorSnapshot, metrics: selectorSnapshot.metrics.slice(0, 2) };
+        expect(getPrimaryTelemetryCards(small)).toHaveLength(2);
+    });
+});
+
+describe("getUnavailableCapabilities", () => {
+    it("returns capabilities where available is false", () => {
+        const unavail = getUnavailableCapabilities(selectorSnapshot);
+        expect(unavail).toHaveLength(2);
+        expect(unavail.map((c) => c.id)).toContain("gpu");
+        expect(unavail.map((c) => c.id)).toContain("disk");
+    });
+
+    it("returns empty array when all capabilities are available", () => {
+        const allAvailable: SystemSnapshot = {
+            ...selectorSnapshot,
+            capabilities: selectorSnapshot.capabilities.map((c) => ({ ...c, available: true })),
+        };
+        expect(getUnavailableCapabilities(allAvailable)).toHaveLength(0);
+    });
+});

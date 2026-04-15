@@ -1,316 +1,122 @@
-import { render, screen } from "@testing-library/react";
+﻿import { render, screen } from "@testing-library/react";
 import Dashboard from "./Dashboard";
 import { vi } from "vitest";
 import { describe, expect, it } from "vitest";
+import type { SystemSnapshot } from "../types/metrics";
 
-const mockUseSystemMetrics = vi.fn(() => ({
-    isLoading: false,
-    retryCount: 0,
-    providerEvents: [
-      {
-        at: 1_710_000_000_000,
-        state: "healthy",
-        message: "Live host telemetry via test-host",
-      },
-      {
-        at: 1_710_000_001_000,
-        state: "degraded",
-        message: "Using degraded telemetry mode",
-      },
-    ],
-    snapshot: {
-      collectedAt: 1_710_000_000_000,
-      samplingRateMs: 5_000,
-      dataConfidence: {
-        score: 0.87,
-        label: "high",
-        sourceLabel: "Native host telemetry",
-      },
-      source: "tauri",
-      hostLabel: "test-host",
-      isStale: false,
-      sensors: [
-        {
-          id: "cpu-cores",
-          label: "CPU Cores",
-          category: "cpu",
-          priority: 80,
-          reliabilityScore: 0.95,
-          source: "native",
-          provider: "sysinfo",
-          supported: true,
-          note: "Detected logical cores",
-          samplingRateMs: 5_000,
-        },
-        {
-          id: "status",
-          label: "Connectivity",
-          category: "system",
-          priority: 50,
-          reliabilityScore: 0.7,
-          source: "derived",
-          provider: "browser",
-          supported: true,
-          note: "Connectivity state",
-          samplingRateMs: 5_000,
-        },
-      ],
-      capabilities: [
-        {
-          key: "cpu",
-          supported: true,
-          provider: "sysinfo",
-          note: "available",
-          health: "healthy",
-          checkedAt: 1_710_000_000_000,
-          lastSuccessAt: 1_710_000_000_000,
-        },
-        {
-          key: "gpu",
-          supported: false,
-          provider: "none",
-          note: "not available",
-          health: "unsupported",
-          checkedAt: 1_710_000_000_000,
-          lastSuccessAt: null,
-        },
-      ],
-      metrics: [
-        {
-          id: "cpu-cores",
-          sensorId: "cpu-cores",
-          title: "CPU Cores",
-          value: "8",
-          hint: "Detected logical cores",
-          status: "ok",
-          trendDelta: 1.2,
-          trendPoints: [5, 6, 8],
-        },
-        {
-          id: "status",
-          sensorId: "status",
-          title: "Connectivity",
-          value: "Online",
-          hint: "1920x1080 viewport",
-          status: "ok",
-          trendDelta: null,
-          trendPoints: [],
-        },
-      ],
+const browserSnapshot: SystemSnapshot = {
+  collectedAt: new Date(1_710_000_000_000).toISOString(),
+  mode: "browser",
+  metrics: [
+    { id: "cpu_cores", label: "CPU", value: "8 threads", status: "stable", source: "browser", updatedAt: new Date(1_710_000_000_000).toISOString() },
+    { id: "memory_estimate", label: "Memory", value: "~16 GB", status: "stable", source: "browser", updatedAt: new Date(1_710_000_000_000).toISOString() },
+  ],
+  capabilities: [
+    { id: "cpu", label: "CPU", available: true, source: "browser" },
+    { id: "memory", label: "Memory", available: true, source: "browser" },
+    { id: "gpu", label: "GPU", available: false, source: "browser", reason: "Sandboxed browser environment" },
+    { id: "disk", label: "Disk", available: false, source: "browser", reason: "Sandboxed browser environment" },
+    { id: "motherboard", label: "Motherboard", available: false, source: "browser", reason: "Sandboxed browser environment" },
+  ],
+  confidence: { level: "low", score: 48, summary: "Limited telemetry (sandboxed environment)" },
+  host: { environment: "browser", label: "Local Browser" },
+};
+
+const nativeSnapshot: SystemSnapshot = {
+  collectedAt: new Date(1_710_000_000_000).toISOString(),
+  mode: "native",
+  metrics: [
+    {
+      id: "gpu_name",
+      label: "GPU",
+      value: "NVIDIA GeForce RTX 4070",
+      status: "stable",
+      source: "native",
+      updatedAt: new Date().toISOString(),
+      detail: "Driver 123.45 · VRAM 12 GB",
     },
-  }));
+    {
+      id: "disk_primary",
+      label: "Disk",
+      value: "Samsung SSD",
+      status: "stable",
+      source: "native",
+      updatedAt: new Date().toISOString(),
+      detail: "1000 GB · NVMe",
+    },
+    {
+      id: "motherboard",
+      label: "Motherboard",
+      value: "ROG STRIX",
+      status: "stable",
+      source: "native",
+      updatedAt: new Date().toISOString(),
+      detail: "ASUS · Rev 1.0",
+    },
+  ],
+  capabilities: [
+    { id: "gpu", label: "GPU", available: true, source: "native" },
+    { id: "disk", label: "Disk", available: true, source: "native" },
+    { id: "motherboard", label: "Motherboard", available: true, source: "native" },
+  ],
+  confidence: { level: "high", score: 92, summary: "Full system access enabled" },
+  host: { environment: "tauri", label: "Native shell" },
+};
 
 vi.mock("../hooks/useSystemMetrics", () => ({
-  useSystemMetrics: () => mockUseSystemMetrics(),
+  useSystemMetrics: vi.fn(),
 }));
 
-describe("Dashboard", () => {
-  it("renders metrics from the system metrics hook", () => {
-    mockUseSystemMetrics.mockImplementationOnce(() => ({
-      isLoading: false,
-      retryCount: 0,
-      providerEvents: [
-        {
-          at: 1_710_000_000_000,
-          state: "healthy",
-          message: "Live host telemetry via test-host",
-        },
-        {
-          at: 1_710_000_001_000,
-          state: "degraded",
-          message: "Using degraded telemetry mode",
-        },
-      ],
-      snapshot: {
-        collectedAt: 1_710_000_000_000,
-        samplingRateMs: 5_000,
-        dataConfidence: {
-          score: 0.87,
-          label: "high",
-          sourceLabel: "Native host telemetry",
-        },
-        source: "tauri",
-        hostLabel: "test-host",
-        isStale: false,
-        sensors: [
-          {
-            id: "cpu-cores",
-            label: "CPU Cores",
-            category: "cpu",
-            priority: 80,
-            reliabilityScore: 0.95,
-            source: "native",
-            provider: "sysinfo",
-            supported: true,
-            note: "Detected logical cores",
-            samplingRateMs: 5_000,
-          },
-          {
-            id: "status",
-            label: "Connectivity",
-            category: "system",
-            priority: 50,
-            reliabilityScore: 0.7,
-            source: "derived",
-            provider: "browser",
-            supported: true,
-            note: "Connectivity state",
-            samplingRateMs: 5_000,
-          },
-        ],
-        capabilities: [
-          {
-            key: "cpu",
-            supported: true,
-            provider: "sysinfo",
-            note: "available",
-            health: "healthy",
-            checkedAt: 1_710_000_000_000,
-            lastSuccessAt: 1_710_000_000_000,
-          },
-          {
-            key: "gpu",
-            supported: false,
-            provider: "none",
-            note: "not available",
-            health: "unsupported",
-            checkedAt: 1_710_000_000_000,
-            lastSuccessAt: null,
-          },
-        ],
-        metrics: [
-          {
-            id: "cpu-cores",
-            sensorId: "cpu-cores",
-            title: "CPU Cores",
-            value: "8",
-            hint: "Detected logical cores",
-            status: "ok",
-            trendDelta: 1.2,
-            trendPoints: [5, 6, 8],
-          },
-          {
-            id: "status",
-            sensorId: "status",
-            title: "Connectivity",
-            value: "Online",
-            hint: "1920x1080 viewport",
-            status: "ok",
-            trendDelta: null,
-            trendPoints: [],
-          },
-        ],
-      },
-    }));
+import { useSystemMetrics } from "../hooks/useSystemMetrics";
 
+describe("Dashboard", () => {
+  it("shows confidence summary banner in browser mode", () => {
+    vi.mocked(useSystemMetrics).mockReturnValue({ snapshot: browserSnapshot, loading: false, error: null });
     render(<Dashboard />);
 
     expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
-    expect(screen.getAllByText("CPU Cores").length).toBeGreaterThan(0);
-    expect(screen.getByText("8")).toBeInTheDocument();
-    expect(screen.getAllByText("Connectivity").length).toBeGreaterThan(0);
-    expect(screen.getByText("Online")).toBeInTheDocument();
-    expect(screen.getByText("Telemetry: 1/2 capabilities")).toBeInTheDocument();
-    expect(screen.getByText("Confidence: high (87%)")).toBeInTheDocument();
-    expect(screen.getAllByText("Sampling: 5000 ms").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Provider: sysinfo").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Provider: none").length).toBeGreaterThan(0);
-    expect(screen.getByText("Source: native")).toBeInTheDocument();
-    expect(screen.getByText("Priority: 80")).toBeInTheDocument();
-    expect(screen.getAllByText("healthy")).toHaveLength(2);
-    expect(screen.getByText("unsupported")).toBeInTheDocument();
-    expect(screen.getByText("Last success: Never")).toBeInTheDocument();
-    expect(screen.getByText("Live host telemetry via test-host")).toBeInTheDocument();
-    expect(screen.getByText("Using degraded telemetry mode")).toBeInTheDocument();
+    expect(
+      screen.getByText("Limited telemetry (sandboxed environment)"),
+    ).toBeInTheDocument();
   });
 
-  it("hides unsupported capability and sensor cards in clean browser fallback mode", () => {
-    mockUseSystemMetrics.mockImplementationOnce(() => ({
-      isLoading: false,
-      retryCount: 0,
-      providerEvents: [
-        {
-          at: 1_710_000_000_000,
-          state: "healthy",
-          message: "Browser fallback telemetry via Local Browser",
-        },
-      ],
-      snapshot: {
-        collectedAt: 1_710_000_000_000,
-        samplingRateMs: 5_000,
-        dataConfidence: {
-          score: 0.48,
-          label: "low",
-          sourceLabel: "Browser fallback telemetry",
-        },
-        source: "browser-fallback",
-        hostLabel: "Local Browser",
-        isStale: false,
-        sensors: [
-          {
-            id: "cpu-cores",
-            label: "CPU Cores",
-            category: "cpu",
-            priority: 80,
-            reliabilityScore: 0.68,
-            source: "fallback",
-            provider: "browser",
-            supported: true,
-            note: "Estimated from browser APIs",
-            samplingRateMs: 5_000,
-          },
-          {
-            id: "gpu-suite",
-            label: "GPU Telemetry",
-            category: "gpu",
-            priority: 95,
-            reliabilityScore: 0.15,
-            source: "fallback",
-            provider: "none",
-            supported: false,
-            note: "Unavailable in browser fallback mode",
-            samplingRateMs: 5_000,
-          },
-        ],
-        capabilities: [
-          {
-            key: "cpu",
-            supported: true,
-            provider: "browser",
-            note: "Estimated from browser APIs",
-            health: "healthy",
-            checkedAt: 1_710_000_000_000,
-            lastSuccessAt: 1_710_000_000_000,
-          },
-          {
-            key: "gpu",
-            supported: false,
-            provider: "none",
-            note: "Unavailable in browser fallback mode",
-            health: "unsupported",
-            checkedAt: 1_710_000_000_000,
-            lastSuccessAt: null,
-          },
-        ],
-        metrics: [
-          {
-            id: "cpu-cores",
-            sensorId: "cpu-cores",
-            title: "CPU Cores",
-            value: "8",
-            hint: "Browser fallback",
-            status: "warn",
-            trendDelta: null,
-            trendPoints: [],
-          },
-        ],
-      },
-    }));
-
+  it("hides unavailable capability cards in browser mode", () => {
+    vi.mocked(useSystemMetrics).mockReturnValue({ snapshot: browserSnapshot, loading: false, error: null });
     render(<Dashboard />);
 
-    expect(screen.getByText("Limited telemetry (sandboxed environment)")).toBeInTheDocument();
-    expect(screen.queryByText("GPU Telemetry")).not.toBeInTheDocument();
-    expect(screen.queryByText("unsupported")).not.toBeInTheDocument();
+    expect(screen.queryByText("GPU")).not.toBeInTheDocument();
+    expect(screen.queryByText("Disk")).not.toBeInTheDocument();
+    expect(screen.queryByText("Motherboard")).not.toBeInTheDocument();
+    expect(screen.getAllByText("CPU").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Memory").length).toBeGreaterThan(0);
+  });
+
+  it("renders GPU, Disk, Motherboard cards in native mode without browser banner", () => {
+    vi.mocked(useSystemMetrics).mockReturnValue({ snapshot: nativeSnapshot, loading: false, error: null });
+    render(<Dashboard />);
+
+    expect(screen.getAllByText("GPU").length).toBeGreaterThan(0);
+    expect(screen.getByText("NVIDIA GeForce RTX 4070")).toBeInTheDocument();
+    expect(screen.getAllByText("Disk").length).toBeGreaterThan(0);
+    expect(screen.getByText("Samsung SSD")).toBeInTheDocument();
+    expect(screen.getAllByText("Motherboard").length).toBeGreaterThan(0);
+    expect(screen.getByText("ROG STRIX")).toBeInTheDocument();
+    expect(screen.queryByText("Limited telemetry (sandboxed environment)")).not.toBeInTheDocument();
+  });
+
+  it("shows loading state when snapshot is null", () => {
+    vi.mocked(useSystemMetrics).mockReturnValue({ snapshot: null, loading: true, error: null });
+    render(<Dashboard />);
+
+    expect(screen.getByText(/Loading telemetry/i)).toBeInTheDocument();
+  });
+
+  it("asserts browser snapshot contract shape", () => {
+    expect(browserSnapshot.mode).toBe("browser");
+    expect(browserSnapshot.confidence.summary).toBe("Limited telemetry (sandboxed environment)");
+    const unavailable = browserSnapshot.capabilities.filter((c) => !c.available);
+    expect(unavailable.map((c) => c.id)).toContain("gpu");
+    expect(unavailable.map((c) => c.id)).toContain("disk");
+    expect(unavailable.map((c) => c.id)).toContain("motherboard");
   });
 });
