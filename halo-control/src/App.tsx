@@ -1,3 +1,6 @@
+import "./styles.css";
+import Dashboard from "./pages/Dashboard";
+
 export default function App() {
-  return <h1>HALO IS WORKING</h1>;
+  return <Dashboard />;
 }
